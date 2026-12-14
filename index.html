@@ -681,6 +681,11 @@
 
             <!-- SUBVISTA C: ESTADÍSTICAS -->
             <div id="progsub-estadisticas" class="hidden space-y-4">
+                <div class="ios-card rounded-3xl p-5 space-y-3">
+                    <h3 class="font-extrabold text-base">Historial</h3>
+                    <input type="date" id="history-date" onchange="renderHistory()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-white/10 text-xs font-bold">
+                    <div id="history-view" class="text-xs space-y-1">Elige un día.</div>
+                </div>
                 <div class="ios-card rounded-3xl p-5 border border-slate-200/70 dark:border-white/10 space-y-3">
                     <h3 class="font-extrabold text-base">Rendimiento Semanal (Hábitos cumplidos)</h3>
                     <div class="h-64 relative"><canvas id="weekly-chart"></canvas></div>
@@ -929,11 +934,18 @@
     </div>
 
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, deleteUser, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, deleteUser, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js";
+
+        import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-app-check.js";
+        import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-ai.js";
 
         const app = initializeApp({ apiKey: "AIzaSyCwbKyGl53Qcu2hhzucDuaQ6sh4JWlxzFo", authDomain: "habitpulse-2b03e.firebaseapp.com", projectId: "habitpulse-2b03e", storageBucket: "habitpulse-2b03e.firebasestorage.app", messagingSenderId: "880483317302", appId: "1:880483317302:web:68ea4e1440b302f7154a97" });
+        // Pega aquí la clave de sitio de reCAPTCHA (App Check)
+        const RECAPTCHA_SITE_KEY = '6LfPxkcuAAAAAIpoi2FObmOOIC0jLjUB9J_1drDN';
+        if (RECAPTCHA_SITE_KEY) initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+        const mealModel = getGenerativeModel(getAI(app, { backend: new GoogleAIBackend() }), { model: 'gemini-3.5-flash-lite', generationConfig: { responseMimeType: 'application/json' } });
         const auth = getAuth(app);
         const db = getFirestore(app);
 
@@ -1149,15 +1161,19 @@
             document.getElementById('cloud-status-dot').className = 'w-1.5 h-1.5 rounded-full ' + (text.includes('✓') ? 'bg-emerald-500' : 'bg-amber-500');
         }
 
+        function habitStreak(h) {
+            const today = getTodayIndex();
+            let i = h.days[today] ? today : today - 1, n = 0;
+            while (i >= 0 && h.days[i]) { n++; i--; }
+            return i < 0 ? n + (h.baseStreak || 0) : n;
+        }
+
         function publicSummary() {
             const today = getTodayIndex();
             let streak = 0, week = 0;
             (state.habits || []).forEach(h => {
                 week += h.days.filter(Boolean).length;
-                let i = h.days[today] ? today : today - 1, n = 0;
-                while (i >= 0 && h.days[i]) { n++; i--; }
-                if (i < 0) n += h.baseStreak || 0;
-                streak = Math.max(streak, n);
+                streak = Math.max(streak, habitStreak(h));
             });
             return { uid: state.id, name: String(state.profile.name).slice(0, 40), streak, week, monday: getCurrentMondayISO() };
         }
@@ -1350,15 +1366,7 @@
             const ring = document.getElementById('today-progress-ring');
             if (ring) ring.setAttribute('stroke-dasharray', `${pct}, 100`);
 
-            let maxStreak = 0;
-            habits.forEach(h => {
-                let currentStreak = h.baseStreak || 0;
-                for (let i = 0; i <= selectedDayIdx; i++) {
-                    if (h.days[i]) currentStreak++;
-                    else currentStreak = 0;
-                }
-                if (currentStreak > maxStreak) maxStreak = currentStreak;
-            });
+            const maxStreak = Math.max(0, ...habits.map(habitStreak));
             document.getElementById('stat-max-streak').textContent = `${maxStreak} días 🔥`;
 
             // Aviso examen urgente (SOLO EN PESTAÑA HOY)
@@ -1367,17 +1375,10 @@
             if (banner && bannerTxt) {
                 const pendingExams = (state.exams || []).filter(e => e.date >= getTodayISO()).sort((a,b) => a.date.localeCompare(b.date));
                 const pendingTasks = (state.tasks || []).filter(t => !t.done && t.date >= getTodayISO()).sort((a,b) => a.date.localeCompare(b.date));
-                if (pendingExams.length > 0) {
-                    const ex = pendingExams[0];
-                    banner.classList.remove('hidden');
-                    bannerTxt.textContent = `Examen próximo: "${ex.title}" (${ex.date})`;
-                } else if (pendingTasks.length > 0) {
-                    const tk = pendingTasks[0];
-                    banner.classList.remove('hidden');
-                    bannerTxt.textContent = `Entrega próxima: "${tk.title}" (${tk.date})`;
-                } else {
-                    banner.classList.add('hidden');
-                }
+                const next = [...pendingExams.map(e => ({ ...e, label: 'Examen próximo' })), ...pendingTasks.map(t => ({ ...t, label: 'Entrega próxima' }))]
+                    .sort((a, b) => a.date.localeCompare(b.date))[0];
+                banner.classList.toggle('hidden', !next);
+                if (next) bannerTxt.textContent = `${next.label}: "${next.title}" (${next.date})`;
             }
 
             const listEl = document.getElementById('habits-list-container');
@@ -1398,7 +1399,7 @@
                             </button>
                             <div class="min-w-0">
                                 <h4 class="font-extrabold text-sm truncate">${escapeHTML(h.name)}</h4>
-                                <p class="text-[11px] text-slate-400 font-medium">Racha activa: ${h.baseStreak || 0} días 🔥</p>
+                                <p class="text-[11px] text-slate-400 font-medium">Racha activa: ${habitStreak(h)} días 🔥</p>
                             </div>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
@@ -1419,6 +1420,7 @@
         function toggleHabitDay(habitId, dayIdx) {
             const h = (state.habits || []).find(item => item.id === habitId);
             if (!h) return;
+            if (dayIdx > getTodayIndex()) return showToast('Ese día aún no ha llegado', 'amber');
             h.days[dayIdx] = !h.days[dayIdx];
 
             const allDone = state.habits.length > 0 && state.habits.every(item => item.days[dayIdx]);
@@ -1481,6 +1483,7 @@
         }
 
         function changeWaterGlasses(delta) {
+            if (selectedDayIdx > getTodayIndex()) return showToast('Ese día aún no ha llegado', 'amber');
             if (!state.waterGlassesByDay) state.waterGlassesByDay = [0,0,0,0,0,0,0];
             let current = state.waterGlassesByDay[selectedDayIdx] || 0;
             current = Math.max(0, current + delta);
@@ -1491,6 +1494,7 @@
         }
 
         function setWaterGlassLevel(level) {
+            if (selectedDayIdx > getTodayIndex()) return showToast('Ese día aún no ha llegado', 'amber');
             if (!state.waterGlassesByDay) state.waterGlassesByDay = [0,0,0,0,0,0,0];
             state.waterGlassesByDay[selectedDayIdx] = level;
             syncWaterHabitStatus(selectedDayIdx);
@@ -1662,22 +1666,20 @@
             });
         }
 
-        function calculateMacrosAutomatically() {
-            const desc = document.getElementById('meal-desc-input').value.trim().toLowerCase();
-            if (!desc) {
-                showToast('Escribe primero qué has comido', 'amber');
-                return;
+        async function calculateMacrosAutomatically() {
+            const desc = val('meal-desc-input').slice(0, 300);
+            if (!desc) return showToast('Escribe primero qué has comido', 'amber');
+            showToast('Calculando…', 'indigo');
+            try {
+                const result = await mealModel.generateContent('Estima los valores nutricionales totales de esta comida. Si falta una cantidad, supón una ración normal. Responde solo con JSON {"kcal":n,"prot":n,"carb":n,"fat":n} (gramos). Si no es comida, pon todo a 0. Comida: ' + JSON.stringify(desc));
+                const r = JSON.parse(result.response.text());
+                if (!(r.kcal > 0)) return showToast('No lo reconozco como comida', 'amber');
+                for (const k of ['kcal', 'prot', 'carb', 'fat']) document.getElementById(`meal-${k}-input`).value = Math.round(Number(r[k]) || 0);
+                showToast('Estimación aproximada lista, revísala ✨', 'emerald');
+            } catch (e) {
+                console.error(e);
+                showToast('La IA no está disponible ahora. Introduce los valores a mano.', 'rose');
             }
-            let kcal = 450, prot = 35, carb = 40, fat = 14;
-            if (desc.includes('pollo') || desc.includes('ternera') || desc.includes('atún')) { prot += 15; kcal += 100; }
-            if (desc.includes('arroz') || desc.includes('pasta') || desc.includes('patata') || desc.includes('avena')) { carb += 35; kcal += 150; }
-            if (desc.includes('huevo') || desc.includes('aguacate') || desc.includes('aceite')) { fat += 12; kcal += 120; }
-
-            document.getElementById('meal-kcal-input').value = kcal;
-            document.getElementById('meal-prot-input').value = prot;
-            document.getElementById('meal-carb-input').value = carb;
-            document.getElementById('meal-fat-input').value = fat;
-            showToast('Macros estimados automáticamente ✨', 'emerald');
         }
 
         function saveMealEntry(e) {
@@ -2219,6 +2221,24 @@
             }
         }
 
+        function renderHistory() {
+            const date = document.getElementById('history-date').value;
+            if (!date) return;
+            const [y, m, d] = date.split('-').map(Number);
+            const monday = new Date(getCurrentMondayISO() + 'T00:00:00');
+            const i = Math.round((new Date(y, m - 1, d) - monday) / 86400000);
+            const day = i >= 0 && i <= getTodayIndex()
+                ? { habits: state.habits.map(h => ({ name: h.name, done: h.days[i] })), water: state.waterGlassesByDay[i] }
+                : state.history?.[date];
+            const meals = state.mealsByDay?.[date] || [];
+            const lines = [
+                ...(day?.habits || []).map(h => `${h.done ? '✅' : '⬜'} ${escapeHTML(h.name)}`),
+                ...(day ? [`💧 ${Number(day.water) || 0} vasos`] : []),
+                ...meals.map(x => `🍽️ ${escapeHTML(x.name)} · ${Number(x.kcal) || 0} kcal`)
+            ];
+            document.getElementById('history-view').innerHTML = lines.map(l => `<p>${l}</p>`).join('') || 'No hay datos de ese día.';
+        }
+
         function renderCharts() {
             const ctx1 = document.getElementById('weekly-chart')?.getContext('2d');
             if (ctx1) {
@@ -2248,7 +2268,7 @@
                 const habits = state.habits || [];
                 streaksChartInstance = new Chart(ctx3, {
                     type: 'doughnut',
-                    data: { labels: habits.map(h => h.name), datasets: [{ data: habits.map(h => h.baseStreak || 1), backgroundColor: ['#6366f1', '#10b981', '#a855f7', '#f59e0b', '#f43f5e'] }] },
+                    data: { labels: habits.map(h => h.name), datasets: [{ data: habits.map(habitStreak), backgroundColor: ['#6366f1', '#10b981', '#a855f7', '#f59e0b', '#f43f5e'] }] },
                     options: { responsive: true, maintainAspectRatio: false }
                 });
             }
@@ -2512,7 +2532,7 @@
             showToast('Hábito eliminado', 'amber');
         }
 
-        Object.assign(window, { exportHabitPulseBackup, switchTab, selectDayInStrip, toggleHabitDay, changeWaterGlasses, setWaterGlassLevel, startGymRestTimer, stopGymRestTimer, openGymRoutineModal, closeGymRoutineModal, selectGymModalDay, saveGymSessionTitle, updateGymExerciseWeight, handleAddGymExercise, deleteGymExercise, selectMealType, calculateMacrosAutomatically, saveMealEntry, quickAddFavoriteMeal, deleteFavoriteMeal, deleteMealEntry, switchUniSubView, setPomodoroMode, togglePomodoroTimer, resetPomodoroTimer, handleAddTask, toggleTaskDone, deleteTask, setTaskFilter, changeCalendarMonth, prefillExamDate, handleAddExam, deleteExam, switchProgressSubView, copyMyFriendCode, handleAddFriendByCode, removeFriendByCode, previewSelectedPhysiquePhoto, handleAddProgressPhoto, deletePhysiquePhoto, renderPhysiqueComparison, switchLockScreenTab, togglePasswordVisibility, handleLockScreenLogin, handleLockScreenRegister, logoutAndLockApp, recalculateRecommendedTargets, handleSaveProfile, openHabitModal, closeHabitModal, handleSaveHabit, handleDeleteHabit, toggleTheme, resetPassword, deleteAccount });
+        Object.assign(window, { renderHistory, exportHabitPulseBackup, switchTab, selectDayInStrip, toggleHabitDay, changeWaterGlasses, setWaterGlassLevel, startGymRestTimer, stopGymRestTimer, openGymRoutineModal, closeGymRoutineModal, selectGymModalDay, saveGymSessionTitle, updateGymExerciseWeight, handleAddGymExercise, deleteGymExercise, selectMealType, calculateMacrosAutomatically, saveMealEntry, quickAddFavoriteMeal, deleteFavoriteMeal, deleteMealEntry, switchUniSubView, setPomodoroMode, togglePomodoroTimer, resetPomodoroTimer, handleAddTask, toggleTaskDone, deleteTask, setTaskFilter, changeCalendarMonth, prefillExamDate, handleAddExam, deleteExam, switchProgressSubView, copyMyFriendCode, handleAddFriendByCode, removeFriendByCode, previewSelectedPhysiquePhoto, handleAddProgressPhoto, deletePhysiquePhoto, renderPhysiqueComparison, switchLockScreenTab, togglePasswordVisibility, handleLockScreenLogin, handleLockScreenRegister, logoutAndLockApp, recalculateRecommendedTargets, handleSaveProfile, openHabitModal, closeHabitModal, handleSaveHabit, handleDeleteHabit, toggleTheme, resetPassword, deleteAccount });
 
         async function shrinkStoredPhotos() {
             let changed = false;
