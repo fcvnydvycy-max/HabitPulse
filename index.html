@@ -2,7 +2,7 @@
 <html lang="es" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>HabitPulse · Panel de Seguimiento</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -53,6 +53,8 @@
             -webkit-backdrop-filter: blur(16px);
         }
 
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+        .safe-top { padding-top: env(safe-area-inset-top); }
         .no-scrollbar::-webkit-scrollbar {
             display: none;
         }
@@ -577,47 +579,13 @@
 
         <!-- TAB 4: PROGRESO -->
         <div id="tab-progreso" class="hidden space-y-4">
-            <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-200/80 dark:bg-white/10 text-xs font-extrabold">
-                <button type="button" onclick="switchProgressSubView('amigos')" id="progtab-btn-amigos" class="py-2.5 rounded-xl bg-indigo-600 text-white shadow transition">🏆 Ranking Amigos</button>
-                <button type="button" onclick="switchProgressSubView('fisico')" id="progtab-btn-fisico" class="py-2.5 rounded-xl text-slate-600 dark:text-slate-300 transition">📸 Check Físico</button>
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-200/80 dark:bg-white/10 text-xs font-extrabold">
+                <button type="button" onclick="switchProgressSubView('fisico')" id="progtab-btn-fisico" class="py-2.5 rounded-xl bg-indigo-600 text-white shadow transition">📸 Check Físico</button>
                 <button type="button" onclick="switchProgressSubView('estadisticas')" id="progtab-btn-estadisticas" class="py-2.5 rounded-xl text-slate-600 dark:text-slate-300 transition">📊 Estadísticas</button>
             </div>
 
-            <!-- SUBVISTA A: RANKING AMIGOS -->
-            <div id="progsub-amigos" class="space-y-4">
-                <div class="ios-card rounded-3xl p-5 border border-amber-500/30 space-y-4 bg-gradient-to-br from-amber-500/10 to-orange-500/10">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-2.5">
-                            <div class="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-500 flex items-center justify-center text-xl shrink-0">🏆</div>
-                            <div>
-                                <h3 class="font-extrabold text-base">Liga Semanal con Amigos</h3>
-                                <p class="text-xs text-amber-500 font-bold">Compara tus hábitos y constancia de gimnasio</p>
-                            </div>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-[10px] font-extrabold uppercase text-slate-400 block">Tu Código</span>
-                            <span id="my-friend-code-badge" class="font-mono text-sm font-black text-indigo-500">#--------</span>
-                            <button onclick="copyMyFriendCode()" class="block text-[10px] text-indigo-400 underline">Copiar</button>
-                        </div>
-                    </div>
-
-                    <div class="flex gap-2 pt-1">
-                        <input type="text" id="friend-code-input" placeholder="Introduce código de amigo (8 caracteres)..."
-                            class="w-full px-3.5 py-2.5 rounded-2xl bg-white dark:bg-black/40 border border-slate-200 dark:border-white/15 text-xs font-bold uppercase">
-                        <button onclick="handleAddFriendByCode()" class="px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shrink-0 shadow active:scale-95 transition">
-                            Añadir Amigo
-                        </button>
-                    </div>
-                </div>
-
-                <div class="ios-card rounded-3xl p-5 border border-slate-200/70 dark:border-white/10 space-y-3">
-                    <h3 class="font-extrabold text-sm">Clasificación Actual</h3>
-                    <div id="friends-ranking-list" class="space-y-2.5"></div>
-                </div>
-            </div>
-
-            <!-- SUBVISTA B: CHECK FÍSICO -->
-            <div id="progsub-fisico" class="hidden space-y-4">
+                        <!-- SUBVISTA B: CHECK FÍSICO -->
+            <div id="progsub-fisico" class="space-y-4">
                 <div class="ios-card rounded-3xl p-5 border border-slate-200/70 dark:border-white/10 space-y-4">
                     <div class="flex items-center justify-between">
                         <div>
@@ -704,6 +672,40 @@
             </div>
         </div>
 
+        <!-- TAB AMIGOS -->
+        <div id="tab-amigos" class="hidden space-y-4">
+                <div class="ios-card rounded-3xl p-5 border border-amber-500/30 space-y-4 bg-gradient-to-br from-amber-500/10 to-orange-500/10">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-500 flex items-center justify-center text-xl shrink-0">🏆</div>
+                            <div>
+                                <h3 class="font-extrabold text-base">Liga Semanal con Amigos</h3>
+                                <p class="text-xs text-amber-500 font-bold">Compara tus hábitos y constancia de gimnasio</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] font-extrabold uppercase text-slate-400 block">Tu Código</span>
+                            <span id="my-friend-code-badge" class="font-mono text-sm font-black text-indigo-500">#--------</span>
+                            <button onclick="copyMyFriendCode()" class="block text-[10px] text-indigo-400 underline">Copiar</button>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 pt-1">
+                        <input type="text" id="friend-code-input" placeholder="Introduce código de amigo (8 caracteres)..."
+                            class="w-full px-3.5 py-2.5 rounded-2xl bg-white dark:bg-black/40 border border-slate-200 dark:border-white/15 text-xs font-bold uppercase">
+                        <button onclick="handleAddFriendByCode()" class="px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shrink-0 shadow active:scale-95 transition">
+                            Añadir Amigo
+                        </button>
+                    </div>
+                </div>
+
+                <div class="ios-card rounded-3xl p-5 border border-slate-200/70 dark:border-white/10 space-y-3">
+                    <h3 class="font-extrabold text-sm">Clasificación Actual</h3>
+                    <div id="friends-ranking-list" class="space-y-2.5"></div>
+                </div>
+            
+        </div>
+
         <!-- TAB 5: AJUSTES -->
         <div id="tab-ajustes" class="hidden space-y-4">
             <div class="ios-card rounded-3xl p-5 border border-slate-200/70 dark:border-white/10 space-y-4">
@@ -784,6 +786,9 @@
                     <i data-lucide="download" class="w-4 h-4"></i>
                     Descargar copia de seguridad
                 </button>
+                <label class="block w-full py-3 rounded-2xl text-xs font-extrabold bg-slate-200 dark:bg-white/10 text-center cursor-pointer">Restaurar una copia
+                    <input type="file" accept="application/json,.json" class="hidden" onchange="importHabitPulseBackup(event)">
+                </label>
                 <p class="text-[10px] text-amber-500 font-semibold">Guarda el archivo en un lugar privado. Puede contener información personal y fotos de progreso.</p>
             </div>
 
@@ -822,7 +827,7 @@
     </main>
 
     <nav class="fixed bottom-0 inset-x-0 z-40 ios-blur-bar border-t border-slate-200/70 dark:border-white/10 pb-safe">
-        <div class="max-w-md mx-auto px-4 py-2 grid grid-cols-5 gap-1 text-center">
+        <div class="max-w-md mx-auto px-3 py-2 grid grid-cols-6 gap-1 text-center">
             <button onclick="switchTab('hoy')" id="nav-btn-hoy" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-indigo-600 dark:text-indigo-400 transition active:scale-90">
                 <i data-lucide="check-circle-2" class="w-5 h-5"></i>
                 <span class="text-[10px] font-extrabold mt-1">Hoy</span>
@@ -835,8 +840,12 @@
                 <i data-lucide="graduation-cap" class="w-5 h-5"></i>
                 <span class="text-[10px] font-bold mt-1">Uni / Tareas</span>
             </button>
-            <button onclick="switchTab('progreso')" id="nav-btn-progreso" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition active:scale-90">
+            <button onclick="switchTab('amigos')" id="nav-btn-amigos" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition active:scale-90">
                 <i data-lucide="trophy" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold mt-1">Amigos</span>
+            </button>
+            <button onclick="switchTab('progreso')" id="nav-btn-progreso" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition active:scale-90">
+                <i data-lucide="trending-up" class="w-5 h-5"></i>
                 <span class="text-[10px] font-bold mt-1">Progreso</span>
             </button>
             <button onclick="switchTab('ajustes')" id="nav-btn-ajustes" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition active:scale-90">
@@ -936,7 +945,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, deleteUser, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js";
 
         import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-app-check.js";
         import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/12.17.0/firebase-ai.js";
@@ -1049,7 +1058,7 @@
         let gymModalDayIdx = getTodayIndex();
         let activeTab = 'hoy';
         let activeUniSubView = 'tareas';
-        let activeProgressSubView = 'amigos';
+        let activeProgressSubView = 'fisico';
         let selectedMealType = 'Comida';
         let taskFilter = 'pending';
         let calendarViewDate = new Date();
@@ -1257,6 +1266,34 @@
             syncActiveUserPointer();
         }
 
+        function startRealtime(uid) {
+            onSnapshot(doc(db, 'users', uid), snap => {
+                if (!snap.exists() || snap.metadata.hasPendingWrites || syncTimer) return;
+                let data;
+                try { data = JSON.parse(snap.data().payload); } catch (e) { return; }
+                if ((data.updatedAt || 0) <= (state.updatedAt || 0)) return;
+                const keep = { id: state.id, role: state.role, username: state.username, physiquePhotos: state.physiquePhotos };
+                Object.keys(state).forEach(k => delete state[k]);
+                Object.assign(state, data, keep);
+                syncActiveUserPointer();
+                saveToLocalBackup();
+                renderAll();
+                loadFriends();
+                showToast('Datos actualizados desde otro dispositivo 🔄', 'indigo');
+            });
+            onSnapshot(collection(db, 'users', uid, 'photos'), snap => {
+                const remote = snap.docs.map(d => ({ ...d.data(), synced: true }));
+                const ids = new Set(remote.map(p => p.id));
+                const deleted = new Set(state.deletedPhotos || []);
+                const next = [...remote, ...(state.physiquePhotos || []).filter(p => !p.synced && !ids.has(p.id))]
+                    .filter(p => !deleted.has(p.id)).sort((a, b) => a.id.localeCompare(b.id));
+                if (JSON.stringify(next.map(p => p.id)) === JSON.stringify((state.physiquePhotos || []).map(p => p.id))) return;
+                state.physiquePhotos = next;
+                saveToLocalBackup();
+                renderProgressTab();
+            });
+        }
+
         async function loadFriends() {
             for (const code of state.friends) {
                 try {
@@ -1275,7 +1312,7 @@
 
         function switchTab(tabId) {
             activeTab = tabId;
-            ['hoy', 'comidas', 'uni', 'progreso', 'ajustes'].forEach(t => {
+            ['hoy', 'comidas', 'uni', 'amigos', 'progreso', 'ajustes'].forEach(t => {
                 const el = document.getElementById(`tab-${t}`);
                 if (el) el.classList.toggle('hidden', t !== tabId);
                 const navBtn = document.getElementById(`nav-btn-${t}`);
@@ -1289,6 +1326,7 @@
             });
             window.scrollTo({ top: 0, behavior: 'smooth' });
             renderAll();
+            if (tabId === 'amigos' && auth.currentUser) loadFriends();
         }
 
         function selectDayInStrip(idx) {
@@ -2027,7 +2065,7 @@
 
         function switchProgressSubView(sub) {
             activeProgressSubView = sub;
-            ['amigos', 'fisico', 'estadisticas'].forEach(s => {
+            ['fisico', 'estadisticas'].forEach(s => {
                 document.getElementById(`progsub-${s}`).classList.toggle('hidden', s !== sub);
                 const btn = document.getElementById(`progtab-btn-${s}`);
                 if (btn) {
@@ -2330,6 +2368,35 @@
             showToast('Perfil actualizado correctamente ✨', 'emerald');
         }
 
+        function importHabitPulseBackup(event) {
+            const file = event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const users = JSON.parse(reader.result).store.users;
+                    const u = users[Object.keys(users)[0]];
+                    if (!u || !Array.isArray(u.habits)) throw new Error('formato');
+                    if (!confirm(`¿Restaurar la copia de "${u.profile?.name}"? Sustituirá tus hábitos, comidas, tareas y rutinas actuales (tus amigos y tu código se mantienen).`)) return;
+                    for (const k of ['profile', 'habits', 'weeklyGymRoutine', 'waterGlassesByDay', 'favoriteMeals', 'mealsByDay', 'tasks', 'exams', 'weightHistory', 'history', 'studyMinutesWeek', 'lastWeekMondayISO']) {
+                        if (u[k] !== undefined) state[k] = u[k];
+                    }
+                    const have = new Set((state.physiquePhotos || []).map(p => p.id));
+                    (u.physiquePhotos || []).filter(p => p.id && !have.has(p.id) && String(p.dataUrl).startsWith('data:image/'))
+                        .forEach(p => state.physiquePhotos.push({ id: p.id, date: p.date, weight: p.weight, dataUrl: p.dataUrl }));
+                    state.deletedPhotos = (state.deletedPhotos || []).filter(id => !(u.physiquePhotos || []).some(p => p.id === id));
+                    syncActiveUserPointer();
+                    renderAll();
+                    saveStateEverywhere();
+                    showToast('Copia restaurada ✅', 'emerald');
+                } catch (e) {
+                    showToast('Ese archivo no es una copia válida de HabitPulse', 'rose');
+                }
+            };
+            reader.readAsText(file);
+        }
+
         function exportHabitPulseBackup() {
             try {
                 if (!globalStore || !globalStore.users || !Object.keys(globalStore.users).length) {
@@ -2532,7 +2599,7 @@
             showToast('Hábito eliminado', 'amber');
         }
 
-        Object.assign(window, { renderHistory, exportHabitPulseBackup, switchTab, selectDayInStrip, toggleHabitDay, changeWaterGlasses, setWaterGlassLevel, startGymRestTimer, stopGymRestTimer, openGymRoutineModal, closeGymRoutineModal, selectGymModalDay, saveGymSessionTitle, updateGymExerciseWeight, handleAddGymExercise, deleteGymExercise, selectMealType, calculateMacrosAutomatically, saveMealEntry, quickAddFavoriteMeal, deleteFavoriteMeal, deleteMealEntry, switchUniSubView, setPomodoroMode, togglePomodoroTimer, resetPomodoroTimer, handleAddTask, toggleTaskDone, deleteTask, setTaskFilter, changeCalendarMonth, prefillExamDate, handleAddExam, deleteExam, switchProgressSubView, copyMyFriendCode, handleAddFriendByCode, removeFriendByCode, previewSelectedPhysiquePhoto, handleAddProgressPhoto, deletePhysiquePhoto, renderPhysiqueComparison, switchLockScreenTab, togglePasswordVisibility, handleLockScreenLogin, handleLockScreenRegister, logoutAndLockApp, recalculateRecommendedTargets, handleSaveProfile, openHabitModal, closeHabitModal, handleSaveHabit, handleDeleteHabit, toggleTheme, resetPassword, deleteAccount });
+        Object.assign(window, { importHabitPulseBackup, renderHistory, exportHabitPulseBackup, switchTab, selectDayInStrip, toggleHabitDay, changeWaterGlasses, setWaterGlassLevel, startGymRestTimer, stopGymRestTimer, openGymRoutineModal, closeGymRoutineModal, selectGymModalDay, saveGymSessionTitle, updateGymExerciseWeight, handleAddGymExercise, deleteGymExercise, selectMealType, calculateMacrosAutomatically, saveMealEntry, quickAddFavoriteMeal, deleteFavoriteMeal, deleteMealEntry, switchUniSubView, setPomodoroMode, togglePomodoroTimer, resetPomodoroTimer, handleAddTask, toggleTaskDone, deleteTask, setTaskFilter, changeCalendarMonth, prefillExamDate, handleAddExam, deleteExam, switchProgressSubView, copyMyFriendCode, handleAddFriendByCode, removeFriendByCode, previewSelectedPhysiquePhoto, handleAddProgressPhoto, deletePhysiquePhoto, renderPhysiqueComparison, switchLockScreenTab, togglePasswordVisibility, handleLockScreenLogin, handleLockScreenRegister, logoutAndLockApp, recalculateRecommendedTargets, handleSaveProfile, openHabitModal, closeHabitModal, handleSaveHabit, handleDeleteHabit, toggleTheme, resetPassword, deleteAccount });
 
         async function shrinkStoredPhotos() {
             let changed = false;
@@ -2564,6 +2631,7 @@
             saveStateEverywhere();
             shrinkStoredPhotos();
             loadFriends();
+            startRealtime(user.uid);
         });
     </script>
 </body>
