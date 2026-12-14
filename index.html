@@ -512,13 +512,14 @@
                     </div>
 
                     <form onsubmit="handleAddTask(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                        <div class="sm:col-span-6">
+                        <div class="sm:col-span-4">
                             <input type="text" id="task-title-input" required placeholder="Título de la tarea o trabajo..."
                                 class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-white/10 text-xs font-bold border border-slate-200 dark:border-white/10">
                         </div>
                         <div class="sm:col-span-3">
                             <input type="date" id="task-date-input" required class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-white/10 text-xs font-bold border border-slate-200 dark:border-white/10">
                         </div>
+                        <div class="sm:col-span-2"><input type="time" id="task-time-input" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-white/10 text-xs font-bold border border-slate-200 dark:border-white/10"></div>
                         <div class="sm:col-span-3">
                             <button type="submit" class="w-full py-2.5 rounded-2xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white shadow active:scale-95 transition flex items-center justify-center gap-1">
                                 <i data-lucide="plus" class="w-4 h-4"></i> Añadir Tarea
@@ -557,13 +558,14 @@
                 <div class="ios-card rounded-3xl p-5 border border-slate-200/70 dark:border-white/10 space-y-3.5">
                     <h3 class="font-extrabold text-sm flex items-center gap-2"><span>📅</span> Programar Examen</h3>
                     <form onsubmit="handleAddExam(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                        <div class="sm:col-span-5">
+                        <div class="sm:col-span-4">
                             <input type="text" id="exam-title-input" required placeholder="Asignatura o nombre del examen..."
                                 class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-white/10 text-xs font-bold border border-slate-200 dark:border-white/10">
                         </div>
-                        <div class="sm:col-span-4">
+                        <div class="sm:col-span-3">
                             <input type="date" id="exam-date-input" required class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-white/10 text-xs font-bold border border-slate-200 dark:border-white/10">
                         </div>
+                        <div class="sm:col-span-2"><input type="time" id="exam-time-input" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-white/10 text-xs font-bold border border-slate-200 dark:border-white/10"></div>
                         <div class="sm:col-span-3">
                             <button type="submit" class="w-full py-2.5 rounded-2xl text-xs font-extrabold bg-indigo-600 text-white shadow active:scale-95 transition">Guardar Examen</button>
                         </div>
@@ -1416,7 +1418,7 @@
                 const next = [...pendingExams.map(e => ({ ...e, label: 'Examen próximo' })), ...pendingTasks.map(t => ({ ...t, label: 'Entrega próxima' }))]
                     .sort((a, b) => a.date.localeCompare(b.date))[0];
                 banner.classList.toggle('hidden', !next);
-                if (next) bannerTxt.textContent = `${next.label}: "${next.title}" (${next.date})`;
+                if (next) bannerTxt.textContent = `${next.label}: "${next.title}" (${next.date}${next.time ? " · " + next.time : ""})`;
             }
 
             const listEl = document.getElementById('habits-list-container');
@@ -1912,13 +1914,15 @@
             e.preventDefault();
             const title = document.getElementById('task-title-input').value.trim();
             const date = document.getElementById('task-date-input').value;
+            const time = document.getElementById('task-time-input').value;
             if (!title || !date) return;
 
             if (!state.tasks) state.tasks = [];
             const newId = 't-' + Date.now();
-            state.tasks.push({ id: newId, title, date, done: false });
+            state.tasks.push({ id: newId, title, date, time, done: false });
             document.getElementById('task-title-input').value = '';
             document.getElementById('task-date-input').value = '';
+            document.getElementById('task-time-input').value = '';
             renderUniTab();
             saveStateEverywhere();
             showToast('Tarea añadida correctamente', 'emerald');
@@ -1964,13 +1968,15 @@
             e.preventDefault();
             const title = document.getElementById('exam-title-input').value.trim();
             const date = document.getElementById('exam-date-input').value;
+            const time = document.getElementById('exam-time-input').value;
             if (!title || !date) return;
 
             if (!state.exams) state.exams = [];
             const newId = 'ex-' + Date.now();
-            state.exams.push({ id: newId, title, date });
+            state.exams.push({ id: newId, title, date, time });
             document.getElementById('exam-title-input').value = '';
             document.getElementById('exam-date-input').value = '';
+            document.getElementById('exam-time-input').value = '';
             renderUniTab();
             saveStateEverywhere();
             showToast('Examen programado 📅', 'emerald');
@@ -1991,12 +1997,19 @@
             const [y, m, dd] = item.date.split('-').map(Number);
             const n = new Date(Date.UTC(y, m - 1, dd + 1));
             const next = `${n.getUTCFullYear()}${String(n.getUTCMonth() + 1).padStart(2, '0')}${String(n.getUTCDate()).padStart(2, '0')}`;
+            let startLine = `DTSTART;VALUE=DATE:${d}`, endLine = `DTEND;VALUE=DATE:${next}`;
+            if (item.time) {
+                const [h, mi] = item.time.split(':').map(Number);
+                const e = Math.min(h * 60 + mi + 60, 1439);
+                startLine = `DTSTART:${d}T${item.time.replace(':', '')}00`;
+                endLine = `DTEND:${d}T${String(Math.floor(e / 60)).padStart(2, '0')}${String(e % 60).padStart(2, '0')}00`;
+            }
             const esc = t => String(t).replace(/[\\;,]/g, c => '\\' + c).replace(/\n/g, ' ');
             const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
             const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//HabitPulse//ES', 'BEGIN:VEVENT',
-                `UID:${item.id}@habitpulse`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${next}`,
+                `UID:${item.id}@habitpulse`, `DTSTAMP:${stamp}`, startLine, endLine,
                 `SUMMARY:${esc((kind === 'exam' ? '📅 Examen: ' : '📝 Entrega: ') + item.title)}`,
-                'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Recordatorio', 'TRIGGER:-PT15H', 'END:VALARM',
+                'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Recordatorio', (item.time ? 'TRIGGER:-PT1H' : 'TRIGGER:-PT15H'), 'END:VALARM',
                 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
             if (/iPhone|iPad/.test(navigator.userAgent)) {
                 location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
@@ -2024,7 +2037,7 @@
                                 </button>
                                 <div class="min-w-0">
                                     <p class="font-extrabold text-xs truncate ${t.done ? 'line-through text-slate-400' : ''}">${escapeHTML(t.title)}</p>
-                                    <span class="text-[10px] text-slate-400 font-bold">Fecha límite: ${t.date}</span>
+                                    <span class="text-[10px] text-slate-400 font-bold">Fecha límite: ${t.date}${t.time ? ' · ' + t.time : ''}</span>
                                 </div>
                             </div>
                             <div class="flex shrink-0"><button onclick="addToCalendar('task', '${t.id}')" title="Añadir al calendario" class="w-8 h-8 rounded-xl text-slate-400 hover:text-indigo-500 flex items-center justify-center"><i data-lucide="calendar-plus" class="w-4 h-4"></i></button><button onclick="deleteTask('${t.id}')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-500 flex items-center justify-center shrink-0">
@@ -2080,7 +2093,7 @@
                         <div class="p-3 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200/60 dark:border-white/10 flex items-center justify-between gap-2">
                             <div>
                                 <p class="font-extrabold text-xs">${escapeHTML(ex.title)}</p>
-                                <span class="text-[10px] text-amber-500 font-extrabold">📅 Fecha: ${ex.date}</span>
+                                <span class="text-[10px] text-amber-500 font-extrabold">📅 Fecha: ${ex.date}${ex.time ? ' · ' + ex.time : ''}</span>
                             </div>
                             <div class="flex shrink-0"><button onclick="addToCalendar('exam', '${ex.id}')" title="Añadir al calendario" class="w-8 h-8 rounded-xl text-slate-400 hover:text-indigo-500 flex items-center justify-center"><i data-lucide="calendar-plus" class="w-4 h-4"></i></button><button onclick="deleteExam('${ex.id}')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-500 flex items-center justify-center shrink-0">
                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
