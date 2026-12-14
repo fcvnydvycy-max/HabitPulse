@@ -1407,7 +1407,7 @@
             if (ring) ring.setAttribute('stroke-dasharray', `${pct}, 100`);
 
             const maxStreak = Math.max(0, ...habits.map(habitStreak));
-            document.getElementById('stat-max-streak').textContent = `${maxStreak} días 🔥`;
+            document.getElementById('stat-max-streak').textContent = `${maxStreak} ${maxStreak === 1 ? 'día' : 'días'} 🔥`;
 
             // Aviso examen urgente (SOLO EN PESTAÑA HOY)
             const banner = document.getElementById('today-urgent-deadline-banner');
@@ -1439,7 +1439,7 @@
                             </button>
                             <div class="min-w-0">
                                 <h4 class="font-extrabold text-sm truncate">${escapeHTML(h.name)}</h4>
-                                <p class="text-[11px] text-slate-400 font-medium">Racha activa: ${habitStreak(h)} días 🔥</p>
+                                <p class="text-[11px] text-slate-400 font-medium">Racha activa: ${habitStreak(h)} ${habitStreak(h) === 1 ? 'día' : 'días'} 🔥</p>
                             </div>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
@@ -1706,9 +1706,15 @@
             });
         }
 
+        const AI_DAILY_LIMIT = 30;
         async function calculateMacrosAutomatically() {
             const desc = val('meal-desc-input').slice(0, 300);
             if (!desc) return showToast('Escribe primero qué has comido', 'amber');
+            const aiKey = 'hp-ai-' + getTodayISO();
+            let aiUsed = 0;
+            try { aiUsed = Number(localStorage.getItem(aiKey)) || 0; } catch (_) {}
+            if (aiUsed >= AI_DAILY_LIMIT) return showToast(`Has llegado al límite de ${AI_DAILY_LIMIT} cálculos con IA de hoy. Introduce los valores a mano.`, 'amber');
+            try { localStorage.setItem(aiKey, String(aiUsed + 1)); } catch (_) {}
             showToast('Calculando…', 'indigo');
             try {
                 const result = await mealModel.generateContent('Estima los valores nutricionales totales de esta comida. Si falta una cantidad, supón una ración normal. Responde solo con JSON {"kcal":n,"prot":n,"carb":n,"fat":n} (gramos). Si no es comida, pon todo a 0. Comida: ' + JSON.stringify(desc));
@@ -1983,6 +1989,15 @@
             if (confirm('¿Quieres añadirlo también al calendario del móvil?')) addToCalendar('exam', newId);
         }
 
+        function setItemTime(kind, id, value) {
+            const list = kind === 'exam' ? state.exams : state.tasks;
+            const item = (list || []).find(x => x.id === id);
+            if (!item) return;
+            item.time = value || '';
+            saveStateEverywhere();
+            showToast(value ? `Hora guardada: ${value}. Pulsa 📅 para actualizar el calendario` : 'Hora quitada', 'emerald');
+        }
+
         function deleteExam(examId) {
             if (!state.exams) return;
             state.exams = state.exams.filter(e => e.id !== examId);
@@ -2039,7 +2054,7 @@
                                 </button>
                                 <div class="min-w-0">
                                     <p class="font-extrabold text-xs truncate ${t.done ? 'line-through text-slate-400' : ''}">${escapeHTML(t.title)}</p>
-                                    <span class="text-[10px] text-slate-400 font-bold">Fecha límite: ${t.date}${t.time ? ' · ' + t.time : ''}</span>
+                                    <span class="text-[10px] text-slate-400 font-bold flex items-center gap-1.5 flex-wrap">Fecha límite: ${t.date} · <input type="time" value="${t.time || ''}" onchange="setItemTime('task', '${t.id}', this.value)" title="Hora" class="px-1.5 py-0.5 rounded-lg bg-slate-200/70 dark:bg-white/10 text-[10px] font-bold border border-slate-200 dark:border-white/10"></span>
                                 </div>
                             </div>
                             <div class="flex shrink-0"><button onclick="addToCalendar('task', '${t.id}')" title="Añadir al calendario" class="w-8 h-8 rounded-xl text-slate-400 hover:text-indigo-500 flex items-center justify-center"><i data-lucide="calendar-plus" class="w-4 h-4"></i></button><button onclick="deleteTask('${t.id}')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-500 flex items-center justify-center shrink-0">
@@ -2095,7 +2110,7 @@
                         <div class="p-3 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200/60 dark:border-white/10 flex items-center justify-between gap-2">
                             <div>
                                 <p class="font-extrabold text-xs">${escapeHTML(ex.title)}</p>
-                                <span class="text-[10px] text-amber-500 font-extrabold">📅 Fecha: ${ex.date}${ex.time ? ' · ' + ex.time : ''}</span>
+                                <span class="text-[10px] text-amber-500 font-extrabold flex items-center gap-1.5 flex-wrap">📅 Fecha: ${ex.date} · <input type="time" value="${ex.time || ''}" onchange="setItemTime('exam', '${ex.id}', this.value)" title="Hora" class="px-1.5 py-0.5 rounded-lg bg-slate-200/70 dark:bg-white/10 text-[10px] font-bold border border-slate-200 dark:border-white/10"></span>
                             </div>
                             <div class="flex shrink-0"><button onclick="addToCalendar('exam', '${ex.id}')" title="Añadir al calendario" class="w-8 h-8 rounded-xl text-slate-400 hover:text-indigo-500 flex items-center justify-center"><i data-lucide="calendar-plus" class="w-4 h-4"></i></button><button onclick="deleteExam('${ex.id}')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-500 flex items-center justify-center shrink-0">
                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -2673,7 +2688,7 @@
             showToast('Hábito eliminado', 'amber');
         }
 
-        Object.assign(window, { addToCalendar, importHabitPulseBackup, renderHistory, exportHabitPulseBackup, switchTab, selectDayInStrip, toggleHabitDay, changeWaterGlasses, setWaterGlassLevel, startGymRestTimer, stopGymRestTimer, openGymRoutineModal, closeGymRoutineModal, selectGymModalDay, saveGymSessionTitle, updateGymExerciseWeight, handleAddGymExercise, deleteGymExercise, selectMealType, calculateMacrosAutomatically, saveMealEntry, quickAddFavoriteMeal, deleteFavoriteMeal, deleteMealEntry, switchUniSubView, setPomodoroMode, togglePomodoroTimer, resetPomodoroTimer, handleAddTask, toggleTaskDone, deleteTask, setTaskFilter, changeCalendarMonth, prefillExamDate, handleAddExam, deleteExam, switchProgressSubView, copyMyFriendCode, handleAddFriendByCode, removeFriendByCode, previewSelectedPhysiquePhoto, handleAddProgressPhoto, deletePhysiquePhoto, renderPhysiqueComparison, switchLockScreenTab, togglePasswordVisibility, handleLockScreenLogin, handleLockScreenRegister, logoutAndLockApp, recalculateRecommendedTargets, handleSaveProfile, openHabitModal, closeHabitModal, handleSaveHabit, handleDeleteHabit, toggleTheme, resetPassword, deleteAccount });
+        Object.assign(window, { setItemTime, addToCalendar, importHabitPulseBackup, renderHistory, exportHabitPulseBackup, switchTab, selectDayInStrip, toggleHabitDay, changeWaterGlasses, setWaterGlassLevel, startGymRestTimer, stopGymRestTimer, openGymRoutineModal, closeGymRoutineModal, selectGymModalDay, saveGymSessionTitle, updateGymExerciseWeight, handleAddGymExercise, deleteGymExercise, selectMealType, calculateMacrosAutomatically, saveMealEntry, quickAddFavoriteMeal, deleteFavoriteMeal, deleteMealEntry, switchUniSubView, setPomodoroMode, togglePomodoroTimer, resetPomodoroTimer, handleAddTask, toggleTaskDone, deleteTask, setTaskFilter, changeCalendarMonth, prefillExamDate, handleAddExam, deleteExam, switchProgressSubView, copyMyFriendCode, handleAddFriendByCode, removeFriendByCode, previewSelectedPhysiquePhoto, handleAddProgressPhoto, deletePhysiquePhoto, renderPhysiqueComparison, switchLockScreenTab, togglePasswordVisibility, handleLockScreenLogin, handleLockScreenRegister, logoutAndLockApp, recalculateRecommendedTargets, handleSaveProfile, openHabitModal, closeHabitModal, handleSaveHabit, handleDeleteHabit, toggleTheme, resetPassword, deleteAccount });
 
         async function shrinkStoredPhotos() {
             let changed = false;
