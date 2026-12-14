@@ -1028,8 +1028,7 @@
                 },
                 habits: [
                     { id: 'h-gym', name: 'Ir al gimnasio', emoji: '💪', color: 'indigo', baseStreak: 0, days: [false, false, false, false, false, false, false] },
-                    { id: 'h-water', name: 'Beber 2.5L de agua', emoji: '💧', color: 'emerald', baseStreak: 0, days: [false, false, false, false, false, false, false] },
-                    { id: 'h-sleep', name: 'Dormir 8 horas', emoji: '😴', color: 'rose', baseStreak: 0, days: [false, false, false, false, false, false, false] }
+                    { id: 'h-water', name: 'Beber 2.5L de agua', emoji: '💧', color: 'emerald', baseStreak: 0, days: [false, false, false, false, false, false, false] }
                 ],
                 weeklyGymRoutine: {
                     0: { title: 'Lunes · Sin asignar', exercises: [] },
@@ -1124,6 +1123,7 @@
             state = globalStore.users[globalStore.currentUserId];
             const base = createUserAccount({ id: state.id });
             for (const k in base) if (state[k] === undefined) state[k] = base[k];
+            state.habits = state.habits.filter(h => !(h.id === 'h-sleep' && !h.baseStreak && !h.days.some(Boolean) && state.habits.length > 1));
             checkAndPerformWeeklyRollover(state);
         }
 
@@ -1915,12 +1915,14 @@
             if (!title || !date) return;
 
             if (!state.tasks) state.tasks = [];
-            state.tasks.push({ id: 't-' + Date.now(), title, date, done: false });
+            const newId = 't-' + Date.now();
+            state.tasks.push({ id: newId, title, date, done: false });
             document.getElementById('task-title-input').value = '';
             document.getElementById('task-date-input').value = '';
             renderUniTab();
             saveStateEverywhere();
             showToast('Tarea añadida correctamente', 'emerald');
+            if (confirm('¿Quieres añadirla también al calendario del móvil?')) addToCalendar('task', newId);
         }
 
         function toggleTaskDone(taskId) {
@@ -1965,12 +1967,14 @@
             if (!title || !date) return;
 
             if (!state.exams) state.exams = [];
-            state.exams.push({ id: 'ex-' + Date.now(), title, date });
+            const newId = 'ex-' + Date.now();
+            state.exams.push({ id: newId, title, date });
             document.getElementById('exam-title-input').value = '';
             document.getElementById('exam-date-input').value = '';
             renderUniTab();
             saveStateEverywhere();
             showToast('Examen programado 📅', 'emerald');
+            if (confirm('¿Quieres añadirlo también al calendario del móvil?')) addToCalendar('exam', newId);
         }
 
         function deleteExam(examId) {
@@ -1978,6 +1982,30 @@
             state.exams = state.exams.filter(e => e.id !== examId);
             renderUniTab();
             saveStateEverywhere();
+        }
+
+        function addToCalendar(kind, id) {
+            const item = (kind === 'exam' ? state.exams : state.tasks).find(x => x.id === id);
+            if (!item) return;
+            const d = item.date.replace(/-/g, '');
+            const [y, m, dd] = item.date.split('-').map(Number);
+            const n = new Date(Date.UTC(y, m - 1, dd + 1));
+            const next = `${n.getUTCFullYear()}${String(n.getUTCMonth() + 1).padStart(2, '0')}${String(n.getUTCDate()).padStart(2, '0')}`;
+            const esc = t => String(t).replace(/[\\;,]/g, c => '\\' + c).replace(/\n/g, ' ');
+            const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+            const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//HabitPulse//ES', 'BEGIN:VEVENT',
+                `UID:${item.id}@habitpulse`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${next}`,
+                `SUMMARY:${esc((kind === 'exam' ? '📅 Examen: ' : '📝 Entrega: ') + item.title)}`,
+                'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Recordatorio', 'TRIGGER:-PT15H', 'END:VALARM',
+                'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+            if (/iPhone|iPad/.test(navigator.userAgent)) {
+                location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+            } else {
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+                a.download = 'habitpulse-evento.ics';
+                document.body.appendChild(a); a.click(); a.remove();
+            }
         }
 
         function renderUniTab() {
@@ -1999,9 +2027,9 @@
                                     <span class="text-[10px] text-slate-400 font-bold">Fecha límite: ${t.date}</span>
                                 </div>
                             </div>
-                            <button onclick="deleteTask('${t.id}')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-500 flex items-center justify-center shrink-0">
+                            <div class="flex shrink-0"><button onclick="addToCalendar('task', '${t.id}')" title="Añadir al calendario" class="w-8 h-8 rounded-xl text-slate-400 hover:text-indigo-500 flex items-center justify-center"><i data-lucide="calendar-plus" class="w-4 h-4"></i></button><button onclick="deleteTask('${t.id}')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-500 flex items-center justify-center shrink-0">
                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
+                            </button></div>
                         </div>
                     `).join('');
                 }
@@ -2054,9 +2082,9 @@
                                 <p class="font-extrabold text-xs">${escapeHTML(ex.title)}</p>
                                 <span class="text-[10px] text-amber-500 font-extrabold">📅 Fecha: ${ex.date}</span>
                             </div>
-                            <button onclick="deleteExam('${ex.id}')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-500 flex items-center justify-center shrink-0">
+                            <div class="flex shrink-0"><button onclick="addToCalendar('exam', '${ex.id}')" title="Añadir al calendario" class="w-8 h-8 rounded-xl text-slate-400 hover:text-indigo-500 flex items-center justify-center"><i data-lucide="calendar-plus" class="w-4 h-4"></i></button><button onclick="deleteExam('${ex.id}')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-500 flex items-center justify-center shrink-0">
                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
+                            </button></div>
                         </div>
                     `).join('');
                 }
@@ -2599,7 +2627,7 @@
             showToast('Hábito eliminado', 'amber');
         }
 
-        Object.assign(window, { importHabitPulseBackup, renderHistory, exportHabitPulseBackup, switchTab, selectDayInStrip, toggleHabitDay, changeWaterGlasses, setWaterGlassLevel, startGymRestTimer, stopGymRestTimer, openGymRoutineModal, closeGymRoutineModal, selectGymModalDay, saveGymSessionTitle, updateGymExerciseWeight, handleAddGymExercise, deleteGymExercise, selectMealType, calculateMacrosAutomatically, saveMealEntry, quickAddFavoriteMeal, deleteFavoriteMeal, deleteMealEntry, switchUniSubView, setPomodoroMode, togglePomodoroTimer, resetPomodoroTimer, handleAddTask, toggleTaskDone, deleteTask, setTaskFilter, changeCalendarMonth, prefillExamDate, handleAddExam, deleteExam, switchProgressSubView, copyMyFriendCode, handleAddFriendByCode, removeFriendByCode, previewSelectedPhysiquePhoto, handleAddProgressPhoto, deletePhysiquePhoto, renderPhysiqueComparison, switchLockScreenTab, togglePasswordVisibility, handleLockScreenLogin, handleLockScreenRegister, logoutAndLockApp, recalculateRecommendedTargets, handleSaveProfile, openHabitModal, closeHabitModal, handleSaveHabit, handleDeleteHabit, toggleTheme, resetPassword, deleteAccount });
+        Object.assign(window, { addToCalendar, importHabitPulseBackup, renderHistory, exportHabitPulseBackup, switchTab, selectDayInStrip, toggleHabitDay, changeWaterGlasses, setWaterGlassLevel, startGymRestTimer, stopGymRestTimer, openGymRoutineModal, closeGymRoutineModal, selectGymModalDay, saveGymSessionTitle, updateGymExerciseWeight, handleAddGymExercise, deleteGymExercise, selectMealType, calculateMacrosAutomatically, saveMealEntry, quickAddFavoriteMeal, deleteFavoriteMeal, deleteMealEntry, switchUniSubView, setPomodoroMode, togglePomodoroTimer, resetPomodoroTimer, handleAddTask, toggleTaskDone, deleteTask, setTaskFilter, changeCalendarMonth, prefillExamDate, handleAddExam, deleteExam, switchProgressSubView, copyMyFriendCode, handleAddFriendByCode, removeFriendByCode, previewSelectedPhysiquePhoto, handleAddProgressPhoto, deletePhysiquePhoto, renderPhysiqueComparison, switchLockScreenTab, togglePasswordVisibility, handleLockScreenLogin, handleLockScreenRegister, logoutAndLockApp, recalculateRecommendedTargets, handleSaveProfile, openHabitModal, closeHabitModal, handleSaveHabit, handleDeleteHabit, toggleTheme, resetPassword, deleteAccount });
 
         async function shrinkStoredPhotos() {
             let changed = false;
