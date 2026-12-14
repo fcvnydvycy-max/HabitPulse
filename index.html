@@ -2011,14 +2011,16 @@
                 `SUMMARY:${esc((kind === 'exam' ? '📅 Examen: ' : '📝 Entrega: ') + item.title)}`,
                 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Recordatorio', (item.time ? 'TRIGGER:-PT1H' : 'TRIGGER:-PT15H'), 'END:VALARM',
                 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+            const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
             if (/iPhone|iPad/.test(navigator.userAgent)) {
-                location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+                if (!window.open(url, '_blank')) location.href = url;
             } else {
                 const a = document.createElement('a');
-                a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+                a.href = url;
                 a.download = 'habitpulse-evento.ics';
                 document.body.appendChild(a); a.click(); a.remove();
             }
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
         }
 
         function renderUniTab() {
