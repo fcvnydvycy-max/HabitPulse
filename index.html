@@ -754,7 +754,7 @@
             <div class="ios-card rounded-3xl p-5 space-y-3">
                 <h4 class="text-sm font-extrabold">Tu cuenta</h4>
                 <p id="settings-active-account-sub" class="text-xs text-slate-400"></p>
-                <p class="text-xs text-slate-400">Las fotos se guardan solo en este dispositivo. Quien tenga tu código ve tu nombre y rachas; el administrador puede ver el resto de datos.</p>
+                <p class="text-xs text-slate-400">Tus fotos se sincronizan y tus amigos no las ven. Quien tenga tu código ve tu nombre y rachas; el administrador puede ver el resto de datos.</p>
                 <div class="flex flex-wrap gap-2 text-xs font-extrabold">
                     <button onclick="resetPassword()" class="px-3 py-2 rounded-xl bg-indigo-600 text-white">Cambiar contraseña</button>
                     <button onclick="logoutAndLockApp()" class="px-3 py-2 rounded-xl bg-slate-500/20">Cerrar sesión</button>
@@ -931,7 +931,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, deleteUser, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const app = initializeApp({ apiKey: "AIzaSyCwbKyGl53Qcu2hhzucDuaQ6sh4JWlxzFo", authDomain: "habitpulse-2b03e.firebaseapp.com", projectId: "habitpulse-2b03e", storageBucket: "habitpulse-2b03e.firebasestorage.app", messagingSenderId: "880483317302", appId: "1:880483317302:web:68ea4e1440b302f7154a97" });
         const auth = getAuth(app);
@@ -1171,7 +1171,16 @@
                 setCloud('Guardando…');
                 await setDoc(doc(db, 'users', state.id), { payload: JSON.stringify(data), updatedAt: state.updatedAt || Date.now() });
                 await setDoc(doc(db, 'public', state.friendCode.slice(1)), publicSummary());
-                setCloud('Nube ✓');
+                for (const id of state.deletedPhotos || []) await deleteDoc(doc(db, 'users', state.id, 'photos', id));
+                let uploaded = false;
+                for (const p of [...(state.physiquePhotos || [])]) {
+                    if (p.synced || p.dataUrl.length > 1000000) continue;
+                    const { synced, ...photo } = p;
+                    await setDoc(doc(db, 'users', state.id, 'photos', p.id), photo);
+                    p.synced = uploaded = true;
+                }
+                if (uploaded) saveToLocalBackup();
+                setCloud((state.physiquePhotos || []).every(p => p.synced) ? 'Nube ✓' : 'Fotos pendientes');
             } catch (e) {
                 console.error(e);
                 setCloud('Sin sincronizar');
@@ -1214,6 +1223,18 @@
                 }
                 data.friendCode = newFriendCode();
                 data.friends = [];
+            }
+            try {
+                const snap = await getDocs(collection(db, 'users', user.uid, 'photos'));
+                const remote = snap.docs.map(d => ({ ...d.data(), synced: true }));
+                const ids = new Set(remote.map(p => p.id));
+                const deleted = new Set(data.deletedPhotos || []);
+                photos = [...remote, ...photos.filter(p => !p.synced && !ids.has(p.id))]
+                    .filter(p => !deleted.has(p.id))
+                    .sort((a, b) => a.id.localeCompare(b.id));
+            } catch (e) {
+                console.error(e);
+                showToast('No se han podido descargar las fotos', 'amber');
             }
             Object.assign(data, { id: user.uid, role: 'user', username: user.email.split('@')[0], physiquePhotos: photos });
             globalStore = { currentUserId: user.uid, users: { [user.uid]: data } };
@@ -2118,6 +2139,7 @@
         function deletePhysiquePhoto(photoId) {
             if (!state.physiquePhotos) return;
             state.physiquePhotos = state.physiquePhotos.filter(p => p.id !== photoId);
+            state.deletedPhotos = [...(state.deletedPhotos || []), photoId];
             renderProgressTab();
             saveStateEverywhere();
             showToast('Foto eliminada', 'amber');
@@ -2396,6 +2418,8 @@
                 const user = auth.currentUser;
                 await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, pass));
                 clearTimeout(syncTimer);
+                const photos = await getDocs(collection(db, 'users', user.uid, 'photos'));
+                for (const d of photos.docs) await deleteDoc(d.ref);
                 await deleteDoc(doc(db, 'public', state.friendCode.slice(1)));
                 await deleteDoc(doc(db, 'users', user.uid));
                 await deleteUser(user);
